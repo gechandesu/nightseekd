@@ -34,13 +34,14 @@ mut:
 	peers             map[string]&Conn
 	pending           map[u32]chan &Conn // indirect connection waiters by token
 	transfer_waiters  map[u32]chan proto.TransferResponse
-	addr_waiters      map[string][]chan proto.PeerAddress
+	addr_waiters      map[string][]AddrWaiter
 	token_counter     u32
 	active_users      map[string]bool
 	active_uploads    int
 	wake              chan bool = chan bool{cap: 1}
 	search_seen       map[string]bool
 	search_inflight   int
+	indirect_dials    int // handle_connect_to_peer calls still connecting
 	browse_idx        &shares.Index = unsafe { nil }
 	browse_cache      []u8
 	avg_speed         u32

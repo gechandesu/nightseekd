@@ -74,7 +74,7 @@ fn (mut c Client) parent_loop(mut conn Conn) (int, string) {
 	conn.set_read_timeout(first_message_timeout)
 	mut received := 0
 	for !c.is_stopping() {
-		payload := conn.read_frame() or {
+		payload := conn.read_frame_max(proto.max_peer_frame_size) or {
 			msg := err.msg()
 			return received, if msg == '' { 'connection closed by the parent' } else { msg }
 		}

@@ -291,6 +291,34 @@ fn test_malformed_input_does_not_crash() {
 	}
 }
 
+struct BytesReader {
+mut:
+	data []u8
+	pos  int
+}
+
+fn (mut b BytesReader) read(mut buf []u8) !int {
+	if b.pos >= b.data.len {
+		return error('eof')
+	}
+	n := copy(mut buf, b.data[b.pos..])
+	b.pos += n
+	return n
+}
+
+fn test_read_frame_max() {
+	mut ok := BytesReader{
+		data: [u8(3), 0, 0, 0, 1, 2, 3]
+	}
+	assert read_frame_max(mut ok, 3)! == [u8(1), 2, 3]
+	mut big := BytesReader{
+		data: [u8(0), 0, 1, 0]
+	}
+	if _ := read_frame_max(mut big, 4096) {
+		assert false, 'a 64 KiB frame must be refused with a 4 KiB limit'
+	}
+}
+
 fn test_child_depth() {
 	mut r := new_reader(strip_frame(encode_distrib_child_depth(0)))
 	assert r.u8()! == dist_child_depth

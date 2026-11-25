@@ -156,11 +156,11 @@ fn setup_env(reject bool) !&TestEnv {
 	}
 	cport := free_port()!
 	mut cfg := conf.Config{}
-	cfg.soulseek.address = '127.0.0.1'
-	cfg.soulseek.port = sport
+	cfg.soulseek.server_host = '127.0.0.1'
+	cfg.soulseek.server_port = sport
 	cfg.soulseek.username = 'daemon'
 	cfg.soulseek.password = 'pw'
-	cfg.soulseek.listen_ip = '127.0.0.1'
+	cfg.soulseek.listen_host = '127.0.0.1'
 	cfg.soulseek.listen_port = cport
 	cfg.soulseek.description = 'test daemon'
 	cfg.shares.directories = [share]

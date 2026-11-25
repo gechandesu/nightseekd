@@ -135,7 +135,18 @@ fn (mut c Client) handle_server_message(code u32, mut r proto.Reader) ! {
 	match code {
 		proto.srv_connect_to_peer {
 			m := proto.decode_connect_to_peer(mut r)!
-			spawn c.handle_connect_to_peer(m)
+			c.mu.lock()
+			busy := c.indirect_dials >= max_indirect_dials
+			if !busy {
+				c.indirect_dials++
+			}
+			c.mu.unlock()
+			if busy {
+				c.log.debug('too many indirect connections in progress, refusing ${m.username} (${m.typ})')
+				c.server_send(proto.encode_cant_connect_to_peer(m.token, m.username)) or {}
+			} else {
+				spawn c.handle_connect_to_peer(m)
+			}
 		}
 		proto.srv_get_peer_address {
 			addr := proto.decode_peer_address(mut r)!
@@ -171,17 +182,29 @@ fn (mut c Client) handle_server_message(code u32, mut r proto.Reader) ! {
 	}
 }
 
+// AddrWaiter is a pending get_peer_address call waiting for the server's reply.
+struct AddrWaiter {
+	id u32
+	ch chan proto.PeerAddress
+}
+
 // get_peer_address asks the server for the address of a user.
 fn (mut c Client) get_peer_address(username string) !proto.PeerAddress {
-	ch := chan proto.PeerAddress{cap: 1}
+	w := AddrWaiter{
+		id: c.next_token()
+		ch: chan proto.PeerAddress{cap: 1}
+	}
 	c.mu.lock()
-	mut list := c.addr_waiters[username] or { []chan proto.PeerAddress{} }
-	list << ch
+	mut list := c.addr_waiters[username] or { []AddrWaiter{} }
+	list << w
 	c.addr_waiters[username] = list
 	c.mu.unlock()
+	defer {
+		c.drop_address_waiter(username, w.id)
+	}
 	c.server_send(proto.encode_get_peer_address(username))!
 	select {
-		a := <-ch {
+		a := <-w.ch {
 			return a
 		}
 		8 * time.second {
@@ -191,14 +214,29 @@ fn (mut c Client) get_peer_address(username string) !proto.PeerAddress {
 	return error('unreachable')
 }
 
+// drop_address_waiter forgets a waiter whose reply never came (or was already delivered).
+fn (mut c Client) drop_address_waiter(username string, id u32) {
+	c.mu.lock()
+	defer {
+		c.mu.unlock()
+	}
+	list := c.addr_waiters[username] or { return }
+	rest := list.filter(it.id != id)
+	if rest.len == 0 {
+		c.addr_waiters.delete(username)
+	} else if rest.len != list.len {
+		c.addr_waiters[username] = rest
+	}
+}
+
 fn (mut c Client) resolve_address_waiters(addr proto.PeerAddress) {
 	c.mu.lock()
-	list := c.addr_waiters[addr.username] or { []chan proto.PeerAddress{} }
+	list := c.addr_waiters[addr.username] or { []AddrWaiter{} }
 	c.addr_waiters.delete(addr.username)
 	c.mu.unlock()
-	for ch in list {
+	for w in list {
 		select {
-			ch <- addr {
+			w.ch <- addr {
 			}
 			else {
 			}

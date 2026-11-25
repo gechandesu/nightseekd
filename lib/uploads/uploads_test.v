@@ -12,10 +12,6 @@ fn item(user string, remote string) Item {
 	}
 }
 
-fn never_busy(_ string) bool {
-	return false
-}
-
 fn test_fair_round_robin() {
 	mut q := new_queue(10)
 	assert q.enqueue(item('a', 'a1')) == .added
@@ -26,7 +22,7 @@ fn test_fair_round_robin() {
 	assert q.len() == 5
 	mut got := []string{}
 	for {
-		it := q.take(never_busy) or { break }
+		it := q.take(map[string]bool{}) or { break }
 		got << it.remote
 	}
 	assert got == ['a1', 'b1', 'c1', 'a2', 'a3']
@@ -47,16 +43,16 @@ fn test_busy_users_skipped() {
 	mut q := new_queue(5)
 	q.enqueue(item('a', 'a1'))
 	q.enqueue(item('b', 'b1'))
-	it := q.take(fn (u string) bool {
-		return u == 'a'
+	it := q.take({
+		'a': true
 	}) or {
 		assert false
 		return
 	}
 	assert it.username == 'b'
 	// only busy user left
-	assert q.take(fn (u string) bool {
-		return u == 'a'
+	assert q.take({
+		'a': true
 	}) == none
 	assert q.len() == 1
 }

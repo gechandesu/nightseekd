@@ -66,15 +66,15 @@ pub fn (mut q Queue) enqueue(it Item) EnqueueResult {
 	return .added
 }
 
-// take returns the next item to serve, skipping users for which `busy` returns true.
+// take returns the next item to serve, skipping users present in `busy`.
 // The returned item is removed from the queue.
-pub fn (mut q Queue) take(busy fn (string) bool) ?Item {
+pub fn (mut q Queue) take(busy map[string]bool) ?Item {
 	q.mu.lock()
 	defer {
 		q.mu.unlock()
 	}
 	for i, user in q.rotation {
-		if busy(user) {
+		if busy[user] {
 			continue
 		}
 		mut list := q.per_user[user] or { continue }

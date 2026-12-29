@@ -9,7 +9,7 @@ password = "secret"
 directories = ["/tmp"]
 ')!
 	assert c.soulseek.username == 'bob'
-	assert c.soulseek.port == 2271
+	assert c.soulseek.server_port == 2271
 	assert c.soulseek.listen_port == 50300
 	assert c.transfers.upload.slots == 5
 	assert c.logging.console

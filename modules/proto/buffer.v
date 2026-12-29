@@ -4,8 +4,15 @@ import encoding.binary
 import encoding.utf8
 import io
 
-// max_frame_size is the largest frame accepted from the network.
+// max_frame_size is the largest frame accepted from the network (the server).
 pub const max_frame_size = 32 * 1024 * 1024
+
+// max_init_frame_size bounds the first message on an incoming connection (PeerInit or PierceFirewall).
+pub const max_init_frame_size = 4 * 1024
+
+// max_peer_frame_size bounds frames from peers and the distributed parent; as an uploads-only
+// client we only ever receive small requests from them.
+pub const max_peer_frame_size = 1024 * 1024
 
 // Writer builds a message payload using Soulseek's little-endian encoding.
 pub struct Writer {
@@ -169,11 +176,16 @@ pub fn read_exact(mut r io.Reader, mut buf []u8) ! {
 
 // read_frame reads one length-prefixed frame and returns its payload.
 pub fn read_frame(mut r io.Reader) ![]u8 {
+	return read_frame_max(mut r, max_frame_size)
+}
+
+// read_frame_max is read_frame with a caller-chosen size limit, checked before the payload is allocated.
+pub fn read_frame_max(mut r io.Reader, max int) ![]u8 {
 	mut hdr := []u8{len: 4}
 	read_exact(mut r, mut hdr)!
 	n := int(binary.little_endian_u32(hdr))
-	if n < 0 || n > max_frame_size {
-		return error('frame of ${n} bytes exceeds the maximum of ${max_frame_size}')
+	if n < 0 || n > max {
+		return error('frame of ${n} bytes exceeds the maximum of ${max}')
 	}
 	mut payload := []u8{len: n}
 	if n > 0 {

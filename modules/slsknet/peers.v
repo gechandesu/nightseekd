@@ -2,9 +2,11 @@ module slsknet
 
 import net
 import time
-import lib.proto
-import lib.shares
-import lib.uploads
+import modules.proto
+import modules.shares
+import modules.uploads
+
+const max_indirect_dials = 32
 
 // ---------------------------------------------------------------------------
 // listener
@@ -39,7 +41,7 @@ fn (mut c Client) accept_loop(l &net.TcpListener) {
 fn (mut c Client) handle_incoming(tc &net.TcpConn) {
 	mut conn := new_conn(tc, '', '', true)
 	conn.set_read_timeout(15 * time.second)
-	payload := conn.read_frame() or {
+	payload := conn.read_frame_max(proto.max_init_frame_size) or {
 		conn.close()
 		return
 	}
@@ -73,6 +75,8 @@ fn (mut c Client) handle_incoming(tc &net.TcpConn) {
 
 // deliver_pending hands a PierceFirewall connection to whoever is waiting for its token.
 fn (mut c Client) deliver_pending(token u32, mut conn Conn) {
+	// the hand-off happens under c.mu so that open_connection, which removes its token under
+	// the same lock, cannot give up after the connection was put into the channel
 	c.mu.lock()
 	ch := c.pending[token] or {
 		c.mu.unlock()
@@ -80,13 +84,17 @@ fn (mut c Client) deliver_pending(token u32, mut conn Conn) {
 		conn.close()
 		return
 	}
-	c.mu.unlock()
+	mut delivered := false
 	select {
 		ch <- conn {
+			delivered = true
 		}
 		else {
-			conn.close()
 		}
+	}
+	c.mu.unlock()
+	if !delivered {
+		conn.close()
 	}
 }
 
@@ -120,6 +128,15 @@ fn (mut c Client) open_connection(username string, typ string) !&Conn {
 		c.mu.lock()
 		c.pending.delete(token)
 		c.mu.unlock()
+		// a connection delivered just before the token was removed would otherwise stay open
+		select {
+			stray := <-ch {
+				mut s := unsafe { stray }
+				s.close()
+			}
+			else {
+			}
+		}
 	}
 	c.server_send(proto.encode_connect_to_peer(token, username, typ))!
 	select {
@@ -153,13 +170,22 @@ fn (mut c Client) get_peer_conn(username string) !&Conn {
 	return conn
 }
 
+fn (mut c Client) end_indirect_dial() {
+	c.mu.lock()
+	c.indirect_dials--
+	c.mu.unlock()
+}
+
 // handle_connect_to_peer reacts to a server request to connect to a peer (indirect connection).
+// The caller has already counted it in indirect_dials.
 fn (mut c Client) handle_connect_to_peer(m proto.ConnectToPeer) {
 	tc := dial_timeout('${m.ip}:${m.port}', 8 * time.second) or {
+		c.end_indirect_dial()
 		c.log.debug('cannot connect to ${m.username} at ${m.ip}:${m.port} (${m.typ}): ${err}')
 		c.server_send(proto.encode_cant_connect_to_peer(m.token, m.username)) or {}
 		return
 	}
+	c.end_indirect_dial()
 	mut conn := new_conn(tc, m.username, m.typ, false)
 	conn.send(proto.encode_pierce_firewall(m.token)) or {
 		conn.close()
@@ -206,7 +232,7 @@ fn (mut c Client) run_peer(mut conn Conn) {
 
 fn (mut c Client) peer_loop(mut conn Conn) {
 	for !c.is_stopping() {
-		payload := conn.read_frame() or { return }
+		payload := conn.read_frame_max(proto.max_peer_frame_size) or { return }
 		code, mut r := proto.peer_code(payload) or { continue }
 		c.handle_peer_message(mut conn, code, mut r) or {
 			c.log.debug('error handling peer message ${code} from ${conn.username}: ${err}')

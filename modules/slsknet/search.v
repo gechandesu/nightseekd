@@ -1,7 +1,7 @@
 module slsknet
 
-import lib.proto
-import lib.shares
+import modules.proto
+import modules.shares
 
 const max_search_responses_inflight = 8
 

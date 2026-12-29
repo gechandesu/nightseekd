@@ -12,6 +12,8 @@ const build_endpoint = '.'
 const toolchains_dir = '.toolchains'
 const dist_dir = 'dist'
 
+const build_vflags = ['-prod', '-cflags', '-static -s', '-gc', 'vgc']
+
 const mingw_cross_tag = '20260823'
 const musl_cross_tag = '20261001'
 const toolchain_urls = {
@@ -68,14 +70,19 @@ fn build_build_artifact_path(build_dir string, target string, progname string, p
 	return os.norm_path(os.join_path_single(build_dir, '${progname}-${progver}-${target_os}-${target_arch}${ext}'))
 }
 
-fn run_compiler(target string, vflags []string) ! {
+fn run_compiler(target string, vflags []string, dryrun ?bool) ! {
 	mut proc := os.new_process('v')
 	mut argv := vflags.clone()
 	target_os, target_arch := target.split_once('/') or { panic('invalid target spec: ${target}') }
 	argv << ['-os', target_os, '-arch', target_arch]
 	argv << ['-cc', select_cross_compiler(target)]
 	argv << build_endpoint
-	println('Run: ' + join_comm(['v', ...argv]))
+	println(join_comm(['v', ...argv]))
+	if dryrun != none {
+		if dryrun {
+			return
+		}
+	}
 	proc.set_args(argv)
 	proc.run()
 	proc.wait()
@@ -123,7 +130,15 @@ for target, url in toolchain_urls {
 		help:    'Build program for ${target_upper}'
 		run:     fn [target] (self build.Task) ! {
 			os.mkdir_all(os.dir(self.name))!
-			run_compiler(target, ['-prod', '-cflags', '-static -s', '-o', self.name])!
+			run_compiler(target, [...build_vflags, '-o', self.name])!
+		}
+		depends: [toolchain_dir_path]
+	)
+	ctx.artifact(
+		name:    '${target}-build-command'
+		help:    'Print build command for ${target_upper}'
+		run:     fn [target, build_artifact_path] (self build.Task) ! {
+			run_compiler(target, [...build_vflags, '-o', build_artifact_path], true)!
 		}
 		depends: [toolchain_dir_path]
 	)

@@ -2,8 +2,8 @@ module slsknet
 
 import os
 import time
-import lib.proto
-import lib.uploads
+import modules.proto
+import modules.uploads
 
 const upload_chunk_size = 64 * 1024
 
@@ -17,13 +17,6 @@ mut:
 	sw      time.StopWatch = time.new_stopwatch()
 }
 
-fn (mut c Client) is_user_busy(username string) bool {
-	c.mu.lock()
-	v := c.active_users[username]
-	c.mu.unlock()
-	return v
-}
-
 // dispatch_loop hands queued uploads to worker threads as upload slots become free.
 fn (mut c Client) dispatch_loop() {
 	for !c.is_stopping() {
@@ -31,15 +24,15 @@ fn (mut c Client) dispatch_loop() {
 			if c.is_stopping() {
 				return
 			}
+			// a closure literal here would be allocated on every pass and never freed by V
 			c.mu.lock()
 			ready := c.logged_in && c.active_uploads < c.cfg.transfers.upload.slots
+			busy := c.active_users.clone()
 			c.mu.unlock()
 			if !ready {
 				break
 			}
-			item := c.queue.take(fn [mut c] (user string) bool {
-				return c.is_user_busy(user)
-			}) or { break }
+			item := c.queue.take(busy) or { break }
 			c.mu.lock()
 			c.active_uploads++
 			c.active_users[item.username] = true

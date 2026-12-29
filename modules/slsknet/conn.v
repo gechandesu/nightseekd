@@ -3,7 +3,7 @@ module slsknet
 import net
 import sync
 import time
-import lib.proto
+import modules.proto
 
 // Conn is a TCP connection with a write lock and idempotent close.
 @[heap]

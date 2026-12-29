@@ -3,13 +3,13 @@ module main
 import flag
 import os
 import time
-import lib.conf
-import lib.daemon
-import lib.logx
-import lib.slsknet
+import modules.conf
+import modules.daemon
+import modules.logx
+import modules.slsknet
 
 const name = 'nightseekd'
-const version = '0.1.0+fix.1'
+const version = '0.1.1'
 const usage = 'Usage: ${name} [OPTION]'
 const default_config_path = 'config.toml'
 

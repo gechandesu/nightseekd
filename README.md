@@ -1,13 +1,14 @@
 ```
-        _      __   __              __      __
-  ___  (_)__ _/ /  / /____ ___ ___ / /_____/ /
- / _ \/ / _ `/ _ \/ __(_-</ -_) -_)  '_/ _  /
-/_//_/_/\_, /_//_/\__/___/\__/\__/_/\_\\_,_/
-       /___/
+      _      _   _               _      _
+ _ _ (_)__ _| |_| |_ ___ ___ ___| |____| |
+| ' \| / _` | ' \  _(_-</ -_) -_) / / _` |
+|_||_|_\__, |_||_\__/__/\___\___|_\_\__,_|
+       |___/
+
 ```
 
 Headless uploads-only [Soulseek](https://en.wikipedia.org/wiki/Soulseek)
-client for sharing your music.
+network client for sharing your music.
 
 > [!NOTE]
 > If you need an advanced, full-featured headless Soulseek client that can
@@ -16,8 +17,8 @@ client for sharing your music.
 > This project supports **only file uploads**.
 
 > [!WARNING]
-> **nightseekd** is at a very early stage of development; it is not
-> recommended for use in production until it reaches version 1.0.
+> **nightseekd** is in early development and may contain many bugs,
+> you have been warned.
 
 ## Why
 
@@ -39,12 +40,12 @@ Non-goals:
 - Make a full-featured Sousleek client.
 - Having GUI (maybe I'll implement an optional web UI in the future).
 
-Compared to slskd on x86_64 Linux in idle state (connected to network)
-with 5700 files served:
+Compared to slskd on x86_64 Linux in idle state (connected to network,
+answering for searches) with 5700 files served:
 
 | App | Binary size | CPU% | Memory usage |
 | --- | --- | --- | --- |
-| nightseekd | 2.5 MiB (static musl) | ~ 0.0 | ~ 40 MiB |
+| nightseekd | 1.1 MiB (static musl) | ~ 0.7 | ~ 28 MiB |
 | slskd | 113 MiB (dynamic musl) | ~ 1.0 | ~ 250 MiB |
 
 ## Features

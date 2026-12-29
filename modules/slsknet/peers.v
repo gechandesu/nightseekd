@@ -2,9 +2,9 @@ module slsknet
 
 import net
 import time
-import lib.proto
-import lib.shares
-import lib.uploads
+import modules.proto
+import modules.shares
+import modules.uploads
 
 const max_indirect_dials = 32
 

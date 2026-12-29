@@ -4,9 +4,9 @@ import net
 import os
 import rand
 import time
-import lib.conf
-import lib.logx
-import lib.proto
+import modules.conf
+import modules.logx
+import modules.proto
 
 // ---------------------------------------------------------------------------
 // helpers: a scripted fake Soulseek server and a fake remote peer ("bob")

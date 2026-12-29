@@ -1,7 +1,7 @@
 module slsknet
 
 import time
-import lib.proto
+import modules.proto
 
 const first_message_timeout = 10 * time.second
 

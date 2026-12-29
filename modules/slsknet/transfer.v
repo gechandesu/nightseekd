@@ -2,8 +2,8 @@ module slsknet
 
 import os
 import time
-import lib.proto
-import lib.uploads
+import modules.proto
+import modules.uploads
 
 const upload_chunk_size = 64 * 1024
 

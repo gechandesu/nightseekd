@@ -10,6 +10,7 @@ import modules.slsknet
 
 const name = 'nightseekd'
 const version = '0.1.1'
+const version = '0.1.1'
 const usage = 'Usage: ${name} [OPTION]'
 const default_config_path = 'config.toml'
 
